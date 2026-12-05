@@ -1,8 +1,19 @@
 import { CronJob } from "cron";
 import { backup } from "./backup.js";
 import { env } from "./env.js";
+import { enforceTls13 } from "./tls.js";
+
+enforceTls13();
 
 console.log("NodeJS Version: " + process.version);
+console.log("OpenSSL: " + process.versions.openssl);
+
+const sslmode = env.BACKUP_DATABASE_URL.match(/[?&]sslmode=([^&]+)/i)?.[1]?.toLowerCase();
+if (sslmode !== "require" && sslmode !== "verify-ca" && sslmode !== "verify-full") {
+  console.warn(
+    "BACKUP_DATABASE_URL does not set sslmode=require|verify-ca|verify-full; libpq may use plaintext or unverified TLS."
+  );
+}
 
 const tryBackup = async () => {
   try {

@@ -47,6 +47,16 @@ export const env = envsafe({
     desc: 'Enables support for buckets with object lock by providing an MD5 hash with the backup file',
     default: false
   }),
+  AWS_S3_SERVER_SIDE_ENCRYPTION: str({
+    desc: 'Optional object SSE: AES256, aws:kms, or aws:kms:dsse. Empty uses the bucket default.',
+    default: '',
+    allowEmpty: true,
+  }),
+  AWS_S3_KMS_KEY_ID: str({
+    desc: 'Optional CMK id or ARN when AWS_S3_SERVER_SIDE_ENCRYPTION is aws:kms or aws:kms:dsse.',
+    default: '',
+    allowEmpty: true,
+  }),
   BACKUP_OPTIONS: str({
     desc: 'Any valid pg_dump option.',
     default: '',
