@@ -1,4 +1,4 @@
-ARG NODE_VERSION='20.11.1'
+ARG NODE_VERSION='24.23.0'
 
 FROM node:${NODE_VERSION}-alpine AS build
 
@@ -12,7 +12,7 @@ COPY src ./src
 
 RUN npm ci && \
     npm run build && \
-    npm prune --production
+    npm prune --omit=dev
 
 FROM node:${NODE_VERSION}-alpine
 
@@ -22,10 +22,10 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json ./
 
-ARG PG_VERSION='16'
+ARG PG_VERSION='18'
 
 RUN apk add --update --no-cache postgresql${PG_VERSION}-client
 
 CMD pg_isready --dbname=$BACKUP_DATABASE_URL && \
     pg_dump --version && \
-    node dist/index.js
+    node --tls-min-v1.3 dist/index.js

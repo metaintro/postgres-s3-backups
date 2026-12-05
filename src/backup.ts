@@ -1,5 +1,5 @@
 import { exec, execSync } from "child_process";
-import { S3Client, S3ClientConfig, PutObjectCommandInput } from "@aws-sdk/client-s3";
+import { ChecksumAlgorithm, S3Client, S3ClientConfig, PutObjectCommandInput } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { createReadStream, unlink, statSync } from "fs";
 import { filesize } from "filesize";
@@ -7,6 +7,8 @@ import path from "path";
 import os from "os";
 
 import { env } from "./env.js";
+import { applyServerSideEncryption, parseSseAlgorithm } from "./sse.js";
+import { tls13NodeHttpHandler } from "./tls.js";
 import { createMD5 } from "./util.js";
 
 const uploadToS3 = async ({ name, path }: { name: string, path: string }) => {
@@ -16,7 +18,8 @@ const uploadToS3 = async ({ name, path }: { name: string, path: string }) => {
 
   const clientOptions: S3ClientConfig = {
     region: env.AWS_S3_REGION,
-    forcePathStyle: env.AWS_S3_FORCE_PATH_STYLE
+    forcePathStyle: env.AWS_S3_FORCE_PATH_STYLE,
+    requestHandler: tls13NodeHttpHandler(),
   }
 
   if (env.AWS_S3_ENDPOINT) {
@@ -33,9 +36,16 @@ const uploadToS3 = async ({ name, path }: { name: string, path: string }) => {
     Bucket: bucket,
     Key: name,
     Body: createReadStream(path),
+    ChecksumAlgorithm: ChecksumAlgorithm.SHA256,
+  }
+
+  const sseAlgorithm = parseSseAlgorithm(env.AWS_S3_SERVER_SIDE_ENCRYPTION);
+  if (sseAlgorithm !== undefined) {
+    applyServerSideEncryption(params, sseAlgorithm, env.AWS_S3_KMS_KEY_ID);
   }
 
   if (env.SUPPORT_OBJECT_LOCK) {
+    // Content-MD5 is required by the S3 Object Lock API; this is not a security hash.
     console.log("MD5 hashing file...");
 
     const md5Hash = await createMD5(path);
